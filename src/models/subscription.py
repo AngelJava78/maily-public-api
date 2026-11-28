@@ -16,7 +16,7 @@ if TYPE_CHECKING:
 class Subscription(Base):
     """A subscription (plan) as maily-system-api stores it.
 
-    Only the 16 columns the read-only role may read (docs/database/read-only-role.sql) are mapped:
+    Only the 16 columns the read-only user may read (contracts/database-permissions.md) are mapped:
     selecting any other one would fail with a permission error. `status_id`, `self_service` and
     `created_at` are read for the filter and the order and never published (FR-010).
     """

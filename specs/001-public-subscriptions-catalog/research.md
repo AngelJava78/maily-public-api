@@ -66,6 +66,11 @@ especificación dejó al plan. Formato: decisión, justificación y alternativas
   solo cambian `src/models/` y el Repository (FR-026 lo permite).
 - **Seguimiento**: cuando mailySoft-DB adopte el rol en sus migraciones, las pruebas lentas deben aplicar
   el archivo de mailySoft-DB en lugar de `docs/database/read-only-role.sql`, y este archivo se elimina.
+- **Actualización (2026-11-28)**: mailySoft-DB V19 lo adoptó como rol de grupo `NOLOGIN`
+  (`maily_public_api_reader`, privilegios en `R__90_grants_app_roles.sql`) más un usuario `LOGIN` por
+  ambiente, miembro de ese rol. Las pruebas lentas aplican ahora V19 y R__90 de mailySoft-DB.
+  `docs/database/read-only-role.sql` no se elimina: queda solo con el usuario `LOGIN` y sus topes, que
+  son de este servicio y no se heredan del rol de grupo.
 
 ## R4. Solo lectura, tiempo máximo y aislamiento de cada lectura (FR-015, FR-016)
 
@@ -202,10 +207,11 @@ especificación dejó al plan. Formato: decisión, justificación y alternativas
 - **Decisión**: las pruebas lentas usan `TEST_DATABASE_URL` (usuario administrador de una base desechable
   PostgreSQL 18 cuyo nombre MUST terminar en `_test`; el servicio `db-test` del Compose, perfil `test`,
   puerto `127.0.0.1:5436`). Por sesión de pruebas: recrean el esquema `public`, aplican
-  `schema/current_schema.sql` de mailySoft-DB y los catálogos repetibles que necesitan
+  `schema/current_schema.sql` de mailySoft-DB, los catálogos repetibles que necesitan
   (`R__40_cat_subscription_statuses.sql`, `R__40_cat_subscription_types.sql`,
-  `R__40_cat_module_statuses.sql`, `R__40_cat_module_types.sql`), crean el rol de solo lectura con
-  `docs/database/read-only-role.sql` (contraseña aleatoria por sesión) y se conectan **como ese rol**
+  `R__40_cat_module_statuses.sql`, `R__40_cat_module_types.sql`) y, desde el 2026-11-28, sus permisos
+  (V19 y R__90); crean el usuario de solo lectura con `docs/database/read-only-role.sql` (contraseña
+  aleatoria por sesión) y se conectan **como ese usuario**
   para probar los Repositories y la API de punta a punta. Los datos de prueba se insertan con el
   administrador. La ruta a mailySoft-DB sale de `MAILYSOFT_DB_DIR` (por omisión, `../mailySoft-DB`); si no
   existe, las pruebas fallan con un mensaje que lo explica.
@@ -247,9 +253,9 @@ especificación dejó al plan. Formato: decisión, justificación y alternativas
   desde `.env`; servicio `db-test` (`postgres:18`, perfil `test`, `127.0.0.1:5436`, datos en `tmpfs`).
 - **Justificación**: el servicio usa la base compartida local (no una propia); la base de pruebas es
   desechable y aislada. Las dependencias de desarrollo (pytest, httpx) no entran en la imagen.
-- **Pendiente operativo**: hasta que mailySoft-DB cree el rol, en local se crea a mano aplicando
-  `docs/database/read-only-role.sql` sobre `db-local` (quickstart). Es un paso de quien desarrolla, no del
-  servicio, que nunca ejecuta DDL.
+- **Paso operativo**: en local, el usuario se crea a mano aplicando `docs/database/read-only-role.sql`
+  sobre `db-local` (quickstart); desde mailySoft-DB V19 el rol de grupo y sus permisos ya vienen del
+  despliegue del esquema. Es un paso de quien desarrolla, no del servicio, que nunca ejecuta DDL.
 
 ## R14. Versiones y dependencias
 

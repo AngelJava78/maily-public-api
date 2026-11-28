@@ -1,4 +1,9 @@
-"""The read-only role cannot write (SC-004) and only reads what it was granted (FR-025). Slow."""
+"""The read-only user cannot write (SC-004) and only reads what it was granted (FR-025). Slow.
+
+The grants belong to the group role `maily_public_api_reader` (mailySoft-DB V19 and R__90); the
+service connects as the login user `maily_public_api`, its only member
+(contracts/database-permissions.md).
+"""
 
 from collections.abc import AsyncIterator
 
@@ -7,9 +12,33 @@ import pytest
 import pytest_asyncio
 from sqlalchemy import text
 from sqlalchemy.engine import make_url
-from sqlalchemy.ext.asyncio import AsyncEngine
+from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 ROLE = "maily_public_api"
+GROUP = "maily_public_api_reader"
+GRANTED_COLUMNS = {
+    "subscriptions": {
+        "id",
+        "name",
+        "description",
+        "subscription_type_id",
+        "monthly_price",
+        "annual_price",
+        "trial_days",
+        "other_features",
+        "consulting_rooms_limit",
+        "doctors_limit",
+        "assistants_limit",
+        "new_patients_per_year_limit",
+        "clinics_limit",
+        "status_id",
+        "self_service",
+        "created_at",
+    },
+    "subscription_types": {"id", "name"},
+    "subscription_modules": {"subscription_id", "module_key"},
+    "modules": {"key", "name", "sort_order", "status_id", "type_id"},
+}
 
 
 @pytest_asyncio.fixture
@@ -43,7 +72,12 @@ async def test_writes_are_rejected_even_in_a_read_write_transaction(
 
 @pytest.mark.parametrize(
     "query",
-    ["SELECT updated_at FROM subscriptions", "SELECT 1 FROM subscription_statuses", "SELECT id FROM modules"],
+    [
+        "SELECT updated_at FROM subscriptions",
+        "SELECT 1 FROM subscription_statuses",
+        "SELECT id FROM modules",
+        "SELECT 1 FROM audit_events",
+    ],
 )
 async def test_what_was_not_granted_cannot_be_read(as_reader: asyncpg.Connection, query: str) -> None:
     with pytest.raises(asyncpg.InsufficientPrivilegeError):
@@ -54,50 +88,82 @@ async def test_transactions_are_read_only_by_default(as_reader: asyncpg.Connecti
     assert await as_reader.fetchval("SHOW default_transaction_read_only") == "on"
 
 
-async def test_attributes_and_grants_of_the_role(admin_engine: AsyncEngine) -> None:
-    async with admin_engine.connect() as connection:
-        role = (
+async def _role(connection: AsyncConnection, name: str) -> tuple:
+    return tuple(
+        (
             await connection.execute(
                 text(
-                    "SELECT rolsuper, rolcreatedb, rolcreaterole, rolreplication, rolbypassrls,"
-                    " rolconnlimit FROM pg_roles WHERE rolname = :role"
+                    "SELECT rolcanlogin, rolsuper, rolcreatedb, rolcreaterole, rolreplication,"
+                    " rolbypassrls, rolconnlimit, rolconfig FROM pg_roles WHERE rolname = :role"
                 ),
-                {"role": ROLE},
+                {"role": name},
             )
         ).one()
-        memberships = (
-            await connection.execute(
-                text("SELECT count(*) FROM pg_auth_members WHERE member = CAST(:role AS regrole)"),
-                {"role": ROLE},
-            )
-        ).scalar_one()
-        grants = (
-            await connection.execute(
-                text(
-                    "SELECT table_name, column_name, privilege_type"
-                    " FROM information_schema.column_privileges WHERE grantee = :role"
-                ),
-                {"role": ROLE},
-            )
-        ).all()
-        table_grants = (
-            await connection.execute(
-                text(
-                    "SELECT count(*) FROM information_schema.table_privileges"
-                    " WHERE grantee = :role AND privilege_type <> 'SELECT'"
-                ),
-                {"role": ROLE},
-            )
-        ).scalar_one()
+    )
 
-    assert tuple(role) == (False, False, False, False, False, 12)
-    assert memberships == 0
+
+async def _memberships(connection: AsyncConnection, name: str) -> list[str]:
+    result = await connection.execute(
+        text(
+            "SELECT CAST(roleid AS regrole)::text FROM pg_auth_members"
+            " WHERE member = CAST(:role AS regrole)"
+        ),
+        {"role": name},
+    )
+    return list(result.scalars())
+
+
+async def _column_grants(connection: AsyncConnection, name: str) -> list[tuple[str, str, str]]:
+    result = await connection.execute(
+        text(
+            "SELECT table_name, column_name, privilege_type"
+            " FROM information_schema.column_privileges WHERE grantee = :role"
+        ),
+        {"role": name},
+    )
+    return [tuple(row) for row in result]
+
+
+async def _table_grants(connection: AsyncConnection, name: str) -> int:
+    result = await connection.execute(
+        text("SELECT count(*) FROM information_schema.table_privileges WHERE grantee = :role"),
+        {"role": name},
+    )
+    return result.scalar_one()
+
+
+async def test_the_login_user_is_only_a_member_of_the_group(admin_engine: AsyncEngine) -> None:
+    async with admin_engine.connect() as connection:
+        role = await _role(connection, ROLE)
+        memberships = await _memberships(connection, ROLE)
+        direct_columns = await _column_grants(connection, ROLE)
+        direct_tables = await _table_grants(connection, ROLE)
+
+    *attributes, settings = role
+    assert tuple(attributes) == (True, False, False, False, False, False, 12)
+    assert set(settings) == {
+        "default_transaction_read_only=on",
+        "statement_timeout=5s",
+        "idle_in_transaction_session_timeout=10s",
+    }
+    assert memberships == [GROUP]
+    assert direct_columns == []
+    assert direct_tables == 0
+
+
+async def test_the_group_has_only_the_granted_columns(admin_engine: AsyncEngine) -> None:
+    async with admin_engine.connect() as connection:
+        role = await _role(connection, GROUP)
+        memberships = await _memberships(connection, GROUP)
+        grants = await _column_grants(connection, GROUP)
+        table_grants = await _table_grants(connection, GROUP)
+
+    assert role == (False, False, False, False, False, False, -1, None)
+    assert memberships == []
     assert len(grants) == 25
     assert {privilege for _, _, privilege in grants} == {"SELECT"}
-    assert {table for table, _, _ in grants} == {
-        "subscriptions",
-        "subscription_types",
-        "subscription_modules",
-        "modules",
-    }
+    granted: dict[str, set[str]] = {}
+    for table, column, _ in grants:
+        granted.setdefault(table, set()).add(column)
+    assert granted == GRANTED_COLUMNS
     assert table_grants == 0

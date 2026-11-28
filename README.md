@@ -24,12 +24,21 @@ tiene un límite de peticiones por minuto
 Este servicio no tiene esquema propio ni migraciones: lee la base de datos compartida de MailySoft, cuyo
 esquema administra **mailySoft-DB**. Necesita de ese repositorio:
 
-1. Las tablas `subscription_modules` y la columna `subscriptions.clinics_limit` (FR-027 de la
-   especificación).
-2. El usuario de base de datos de solo lectura `maily_public_api`, con los permisos exactos de
-   [docs/database/read-only-role.sql](docs/database/read-only-role.sql)
-   ([detalle y verificación](specs/001-public-subscriptions-catalog/contracts/database-permissions.md)).
-   Ese archivo es la propuesta para mailySoft-DB; las pruebas lo aplican a su base desechable.
+1. La tabla `subscription_modules` y la columna `subscriptions.clinics_limit` (FR-027 de la
+   especificación; mailySoft-DB V6 y V7).
+2. El rol de grupo `NOLOGIN` `maily_public_api_reader`, que crea mailySoft-DB V19 y al que
+   `migrations/repeatable/R__90_grants_app_roles.sql` concede solo `SELECT` de las 25 columnas que lee
+   este servicio en `subscriptions`, `subscription_types`, `subscription_modules` y `modules`.
+3. En cada ambiente, el usuario `LOGIN` `maily_public_api`, miembro solo de ese rol, con
+   `CONNECTION LIMIT 12` y los topes de solo lectura y de tiempo en el propio usuario. Lo crea quien
+   opera la base, como indica el README de mailySoft-DB («Crear los usuarios en un ambiente»);
+   [docs/database/read-only-role.sql](docs/database/read-only-role.sql) es ese SQL, idempotente y sin
+   contraseña.
+
+[Detalle y consultas de verificación](specs/001-public-subscriptions-catalog/contracts/database-permissions.md).
+Las pruebas lentas aplican V19 y R__90 del checkout de mailySoft-DB y después `read-only-role.sql` a su
+base desechable, y se conectan como `maily_public_api`: una consulta fuera de lo que concede R__90 falla
+ahí y no en producción.
 
 ## Configuración
 
@@ -47,8 +56,8 @@ uv run pytest                                   # corrida por defecto: sin Postg
 ```
 
 La suite completa (puerta antes de integrar a `main`) también corre las pruebas `slow`, contra un
-PostgreSQL 18 desechable con el esquema de mailySoft-DB (se lee de `../mailySoft-DB` o de
-`MAILYSOFT_DB_DIR`) y conectadas como el usuario de solo lectura:
+PostgreSQL 18 desechable con el esquema y los permisos de mailySoft-DB (se leen de `../mailySoft-DB` o
+de `MAILYSOFT_DB_DIR`, que debe incluir V19) y conectadas como el usuario de solo lectura:
 
 ```sh
 docker compose --profile test up -d db-test
@@ -60,9 +69,9 @@ docker compose --profile test down
 
 1. Levanta la base compartida local con el Compose de mailySoft-DB y despliega su esquema (ver su
    README).
-2. Mientras mailySoft-DB no tenga el usuario de solo lectura, créalo en tu base local con
-   `docs/database/read-only-role.sql` y asígnale la contraseña de tu `.env`
-   ([quickstart](specs/001-public-subscriptions-catalog/quickstart.md), paso 3).
+2. Crea el usuario `maily_public_api` en tu base local con `docs/database/read-only-role.sql` (el
+   esquema desplegado debe incluir V19) y asígnale la contraseña de tu `.env`
+   ([quickstart](specs/001-public-subscriptions-catalog/quickstart.md), sección 3).
 3. `docker compose up -d --build api` → `http://localhost:8006/api/v1/subscriptions` y
    `http://localhost:8006/docs`.
 
