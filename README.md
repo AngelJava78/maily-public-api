@@ -40,6 +40,13 @@ Las pruebas lentas aplican V19 y R__90 del checkout de mailySoft-DB y después `
 base desechable, y se conectan como `maily_public_api`: una consulta fuera de lo que concede R__90 falla
 ahí y no en producción.
 
+El servicio no confía solo en la configuración: cada conexión nueva se comprueba antes de usarse y, si el
+usuario tiene privilegios de más (superusuario, dueño de objetos, permiso de escritura o de crear en
+`public`), se cierra. El catálogo responde 503, `/health/ready` reporta `connection_error` y el registro
+dice qué privilegio sobra, sin credenciales
+([contrato](specs/002-least-privilege-db-user/contracts/connection-privileges.md)). No se puede
+desactivar: en local también hay que usar el usuario de solo lectura, no el superusuario de la base.
+
 ## Configuración
 
 Copia [.env.example](.env.example) a `.env`. Obligatorias: `DATABASE_URL` (el usuario de solo lectura;

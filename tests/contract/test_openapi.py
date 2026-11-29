@@ -13,7 +13,7 @@ def test_info_and_description(app: FastAPI) -> None:
     schema = app.openapi()
 
     assert schema["info"]["title"] == "MailySoft Public API"
-    assert schema["info"]["version"] == VERSION == "1.0.0"
+    assert schema["info"]["version"] == VERSION == "1.1.0"
     assert "solo lectura" in schema["info"]["description"]
     assert {tag["name"] for tag in schema["tags"]} == {"subscriptions", "Salud"}
 

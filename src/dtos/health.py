@@ -51,7 +51,7 @@ class InfoResponse(BaseModel):
     )
 
     service: str = Field(description="Siempre `maily-public-api`.", examples=["maily-public-api"])
-    version: str = Field(description="Versión del servicio.", examples=["1.0.0"])
+    version: str = Field(description="Versión del servicio.", examples=["1.1.0"])
     commit: str = Field(description="Commit del build o `unknown`.", examples=["3f9c2ab"])
     build_date: str = Field(
         description="Fecha del build en ISO 8601 UTC o `unknown`.", examples=["2026-11-01T18:00:00Z"]

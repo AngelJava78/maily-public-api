@@ -191,7 +191,7 @@ def test_build_info_without_variables_is_unknown(monkeypatch: pytest.MonkeyPatch
     info = build_info(load_settings())
 
     assert info.service == "maily-public-api"
-    assert info.version == "1.0.0"
+    assert info.version == "1.1.0"
     assert (info.commit, info.build_date, info.environment) == (UNKNOWN, UNKNOWN, UNKNOWN)
 
 

@@ -31,6 +31,10 @@ mensajes de excepción ni trazas. Llevan las cabeceras CORS de la aplicación co
 - `latency_ms`: entero ≥ 0, también cuando falla.
 - Solo comprueba la conexión: un permiso faltante sobre las tablas del catálogo no se detecta aquí (caso
   borde de la especificación).
+- Una conexión cuyo usuario tiene privilegios de más (superusuario, dueño de objetos, escritura o `CREATE`
+  en `public`) se rechaza al abrirse y aquí se reporta como `connection_error`, sin campos ni códigos
+  nuevos (feature 002,
+  [connection-privileges.md](../../002-least-privilege-db-user/contracts/connection-privileges.md)).
 
 ## `GET /info`
 

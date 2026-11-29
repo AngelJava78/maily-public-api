@@ -88,6 +88,11 @@ base local; el servicio nunca lo ejecuta.
 Estado: en Azure dev (`maily_db` en `pgsql-maily-dev-mx`) V19 y R__90 se aplicaron a mano y el usuario
 se creó el 2026-11-28; el `.env` del servicio ya lo usa.
 
+Además, el servicio comprueba cada conexión nueva y se niega a usarla si el usuario tiene algo de más
+(superusuario, atributos de administración, dueño de objetos, escritura o `CREATE` en `public`): responde
+503 y registra el motivo (feature 002,
+[connection-privileges.md](../../002-least-privilege-db-user/contracts/connection-privileges.md)).
+
 ## 4. Verificación (quien opera, con el usuario de migraciones)
 
 ```sql

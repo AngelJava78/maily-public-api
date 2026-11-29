@@ -205,6 +205,11 @@ mailySoft-DB lo que la feature necesita. En ese momento V6 y V7 solo estaban en 
 `recovery/rebuild-from-expired-azure` de mailySoft-DB y el usuario `maily_public_api` no existía
 allí. Hasta que ambos estén en `main` de mailySoft-DB y desplegados, el servicio no debe desplegarse.
 
+**Resuelta (2026-11-28)**, feature 002 (T011): `main` de mailySoft-DB tiene V6, V7 y V19 (rol de grupo
+`maily_public_api_reader` y sus 25 columnas en R__90; PR Quint4n4/mailySoft-DB#12). En Azure dev están
+aplicados V6, V7, V19 y R__90, y el usuario `maily_public_api` existe como miembro de ese rol; el `.env` del
+servicio ya lo usa. La documentación del acceso se actualizó en el PR AngelJava78/maily-public-api#1.
+
 ---
 
 ## Dependencies & Execution Order
