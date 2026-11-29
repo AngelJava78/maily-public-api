@@ -36,16 +36,17 @@ async def test_a_blocked_query_is_503_within_the_limit(
 
 
 async def test_a_missing_grant_is_a_generic_500(admin_engine: AsyncEngine, db_api: AsyncClient) -> None:
+    # The grant belongs to the group role (mailySoft-DB R__90), not to the login user.
     async with admin_engine.begin() as connection:
         await connection.execute(
-            text("REVOKE SELECT (clinics_limit) ON subscriptions FROM maily_public_api")
+            text("REVOKE SELECT (clinics_limit) ON subscriptions FROM maily_public_api_reader")
         )
     try:
         response = await db_api.get(URL)
     finally:
         async with admin_engine.begin() as connection:
             await connection.execute(
-                text("GRANT SELECT (clinics_limit) ON subscriptions TO maily_public_api")
+                text("GRANT SELECT (clinics_limit) ON subscriptions TO maily_public_api_reader")
             )
 
     assert response.status_code == 500

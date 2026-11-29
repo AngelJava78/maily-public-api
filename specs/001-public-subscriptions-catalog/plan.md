@@ -137,7 +137,7 @@ tests/
 ├── contract/                       # rutas con Repositories sustituidos, OpenAPI, rutas solo GET
 └── integration/                    # slow: Repositories, permisos del rol, timeout, punta a punta
 
-docs/database/read-only-role.sql    # propuesta para mailySoft-DB (contracts/database-permissions.md)
+docs/database/read-only-role.sql    # usuario LOGIN del servicio (contracts/database-permissions.md)
 Dockerfile
 docker-compose.yml                  # api (8006, red mailysoft-db_default) y db-test (perfil test)
 pyproject.toml / uv.lock

@@ -34,17 +34,18 @@ docker compose --profile test down
 ```
 
 Esperado: todo en verde, incluidas las pruebas `slow`, que aplican `schema/current_schema.sql` y los
-catálogos de mailySoft-DB a la base desechable, crean el rol con `docs/database/read-only-role.sql` y se
-conectan como ese rol. Demuestran, entre otras cosas, SC-002 (ninguna suscripción no pública aparece) y
-SC-004 (escrituras rechazadas aun con `BEGIN READ WRITE`). Mientras no haya CI, quien integra a `main` la
+catálogos y los permisos (V19 y R__90) de mailySoft-DB a la base desechable, crean el usuario con
+`docs/database/read-only-role.sql` y se conectan como él. Demuestran, entre otras cosas, SC-002
+(ninguna suscripción no pública aparece) y SC-004 (escrituras rechazadas aun con `BEGIN READ WRITE`). Mientras no haya CI, quien integra a `main` la
 corre a mano (constitución, Principio V).
 
 ## 3. Levantar el servicio en local contra la base compartida
 
 1. Levantar la base compartida local y desplegar el esquema desde mailySoft-DB (su README, «Agregar un
    cambio de estructura», paso 4).
-2. **Provisional, hasta que mailySoft-DB tenga el rol**: crear el rol en la base local con el SQL de este
-   repositorio y asignarle la contraseña del `.env`:
+2. Crear el usuario del servicio en la base local con el SQL de este repositorio (el esquema desplegado
+   debe incluir V19 de mailySoft-DB, que crea el rol de grupo `maily_public_api_reader`) y asignarle la
+   contraseña del `.env`:
 
    ```sh
    docker compose -f ../mailySoft-DB/docker-compose.yml exec -T db-local \
@@ -74,7 +75,7 @@ a la misma base (Activas y no Activas, con y sin autoservicio):
 | 10 | Abrir `http://localhost:8006/docs` | Documentación en español, solo GET, sin candado de seguridad; `/redoc` da 404 | FR-021 |
 | 11 | Reiniciar con `DOCS_ENABLED=false` | `/docs` y `/openapi.json` dan 404 `not_found` | FR-022 |
 | 12 | Quitar `CORS_ALLOWED_ORIGINS` del `.env` y reiniciar | El servicio no arranca; el registro nombra `CORS_ALLOWED_ORIGINS`, sin mostrar valores | FR-024 |
-| 13 | Ejecutar como `maily_public_api` el bloque de verificación de [database-permissions.md](contracts/database-permissions.md) §3 | Cada escritura falla con 42501 | SC-004 |
+| 13 | Ejecutar como `maily_public_api` el bloque de verificación de [database-permissions.md](contracts/database-permissions.md) §4 | Cada escritura falla con 42501 | SC-004 |
 | 14 | Agregar a una suscripción pública una clave inexistente en `modules` | Sigue en el catálogo; la clave en `module_keys`, no en `modules`; un aviso en el registro (una sola vez) | FR-012 |
 
 ## 5. Coincidencia con maily-system-api (SC-005)

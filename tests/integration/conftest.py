@@ -1,10 +1,11 @@
 """Fixtures of the `slow` tests: a disposable PostgreSQL 18 with the mailySoft-DB schema (research R11).
 
 The schema never comes from DDL written in this repository (Principle VI): it is mailySoft-DB's
-`schema/current_schema.sql` plus the repeatable catalogs the catalog needs. The read-only role is
-created with `docs/database/read-only-role.sql`, the same file proposed to mailySoft-DB, and the tests
-read as that role, so a query outside its grants fails here and not in production. The data is seeded
-as the administrator.
+`schema/current_schema.sql` plus the repeatable catalogs the catalog needs. The grants come from
+mailySoft-DB too: V19 creates the group role `maily_public_api_reader` and R__90 grants it the columns
+this service reads. `docs/database/read-only-role.sql` then creates the login user, a member of that
+role, as every environment does, and the tests read as that user, so a query outside the grants
+mailySoft-DB deploys fails here and not in production. The data is seeded as the administrator.
 """
 
 import secrets
@@ -29,11 +30,17 @@ from tests.helpers import api_client, make_settings
 ROOT = Path(__file__).resolve().parents[2]
 READ_ONLY_ROLE_SQL = ROOT / "docs" / "database" / "read-only-role.sql"
 READER_ROLE = "maily_public_api"
+READER_GROUP = "maily_public_api_reader"
 CATALOGS = (
     "R__40_cat_subscription_statuses.sql",
     "R__40_cat_subscription_types.sql",
     "R__40_cat_module_statuses.sql",
     "R__40_cat_module_types.sql",
+)
+# The group role and its grants, in the order Flyway applies them (versioned before repeatable).
+APP_ROLES = (
+    "versioned/V19__app_roles_least_privilege.sql",
+    "repeatable/R__90_grants_app_roles.sql",
 )
 
 
@@ -66,13 +73,19 @@ def admin_url() -> URL:
 
 @pytest_asyncio.fixture(scope="session")
 async def database_ready(admin_url: URL) -> str:
-    """Rebuild the schema from mailySoft-DB and create the read-only role; return its URL."""
+    """Rebuild the schema and the grants from mailySoft-DB, create the read-only user; return its URL."""
     mailysoft_db = _TestEnvironment().mailysoft_db_dir
     schema_file = mailysoft_db / "schema" / "current_schema.sql"
     if not schema_file.is_file():
         pytest.fail(
             f"mailySoft-DB was not found at {mailysoft_db}: clone it next to this repository or set "
             "MAILYSOFT_DB_DIR"
+        )
+    app_roles = [mailysoft_db / "migrations" / name for name in APP_ROLES]
+    if not all(path.is_file() for path in app_roles):
+        pytest.fail(
+            f"mailySoft-DB at {mailysoft_db} has no {' or '.join(APP_ROLES)} yet: the role "
+            f"`{READER_GROUP}` and its grants come from there (update it to its `main`)"
         )
     password = secrets.token_urlsafe(24)
 
@@ -94,6 +107,10 @@ async def database_ready(admin_url: URL) -> str:
                 "The mailySoft-DB schema has no `subscription_modules` or `subscriptions.clinics_limit` "
                 "yet (FR-027 of specs/001-public-subscriptions-catalog)"
             )
+        # Roles belong to the server, not to the database: a previous run's survive `DROP SCHEMA`,
+        # and both files leave them as they must be.
+        for path in app_roles:
+            await connection.execute(path.read_text(encoding="utf-8"))
         await connection.execute(READ_ONLY_ROLE_SQL.read_text(encoding="utf-8"))
         # token_urlsafe has no quotes; ALTER ROLE takes no parameters.
         await connection.execute(f"ALTER ROLE {READER_ROLE} PASSWORD '{password}'")

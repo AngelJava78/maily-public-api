@@ -1,7 +1,8 @@
 """Read-only access to the shared database (research R4).
 
 Three independent layers make a write impossible even if one fails: the grants of the database user
-(docs/database/read-only-role.sql), the `READ ONLY` transactions this module asks for, and the
+(column SELECT only, inherited from mailySoft-DB's `maily_public_api_reader`;
+contracts/database-permissions.md), the `READ ONLY` transactions this module asks for, and the
 `default_transaction_read_only` of the session. `statement_timeout` stops a query on the server; the
 Services add `asyncio.timeout` for what the server cannot see (a connection that never opens).
 """
