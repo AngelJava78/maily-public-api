@@ -50,5 +50,5 @@ def test_info_without_build_variables() -> None:
     info = make_service(FakeHealthRepository()).info()
 
     assert info.service == "maily-public-api"
-    assert info.version == "1.0.0"
+    assert info.version == "1.1.0"
     assert (info.commit, info.build_date, info.environment) == (UNKNOWN, UNKNOWN, UNKNOWN)

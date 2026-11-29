@@ -59,7 +59,7 @@ async def test_info(app: FastAPI) -> None:
     assert response.status_code == 200
     assert response.json() == {
         "service": "maily-public-api",
-        "version": "1.0.0",
+        "version": "1.1.0",
         "commit": "unknown",
         "build_date": "unknown",
         "environment": "unknown",

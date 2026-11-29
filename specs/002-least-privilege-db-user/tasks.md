@@ -22,7 +22,7 @@ registran como hechas.
 
 ## Phase 1: Setup
 
-- [ ] T001 Subir la versión a 1.1.0 en `src/__init__.py` (`VERSION`), `pyproject.toml` y `uv.lock` (research R8; OpenAPI e `/info` la toman de `VERSION`)
+- [X] T001 Subir la versión a 1.1.0 en `src/__init__.py` (`VERSION`), `pyproject.toml` y `uv.lock` (research R8; OpenAPI e `/info` la toman de `VERSION`)
 
 ---
 
@@ -43,14 +43,14 @@ registra el motivo y la petición responde 503 (catálogo) o 503 `connection_err
 
 ### Tests for User Story 1
 
-- [ ] T002 [P] [US1] Escribir `tests/unit/test_database_privileges.py`: `privilege_violations` devuelve cada motivo solo (`superuser`, `createrole`, `createdb`, `replication`, `bypassrls`, `owns_objects`, `writes_tables`, `creates_in_schema`), todos en ese orden y ninguno; el oyente con una conexión falsa (con `run_async` y `close`): sin motivos no cierra ni registra; con motivos cierra, registra un solo `ERROR` del logger `src.database.privileges` con el texto exacto del contrato (`Database connection refused: the database user has privileges beyond the read-only contract (<motivos>)`) y lanza `PrivilegedDatabaseUserError`; si la consulta falla, cierra y deja subir la falla
-- [ ] T003 [P] [US1] Escribir `tests/integration/test_privileged_user.py` (`slow`): con `create_app` y `DATABASE_URL` de (a) la URL de administración (superusuario), (b) un usuario temporal miembro de `maily_app`, (c) uno miembro de `pg_write_all_data`, (d) uno dueño de `genders` y (e) `maily_public_api` con `CREATE` en `public` concedido a `PUBLIC`: `GET /api/v1/subscriptions` → 503 `service_unavailable` con `Cache-Control: no-store`, `GET /health/ready` → 503 con `error: connection_error`, el registro nombra el motivo esperado y no contiene el usuario, la contraseña, el host ni la base; recuperación: (b) pasa de `maily_app` a `maily_public_api_reader` y la siguiente petición de la misma aplicación responde 200. Usuarios con contraseña aleatoria, borrados y permisos restaurados al terminar
+- [X] T002 [P] [US1] Escribir `tests/unit/test_database_privileges.py`: `privilege_violations` devuelve cada motivo solo (`superuser`, `createrole`, `createdb`, `replication`, `bypassrls`, `owns_objects`, `writes_tables`, `creates_in_schema`), todos en ese orden y ninguno; el oyente con una conexión falsa (con `run_async` y `close`): sin motivos no cierra ni registra; con motivos cierra, registra un solo `ERROR` del logger `src.database.privileges` con el texto exacto del contrato (`Database connection refused: the database user has privileges beyond the read-only contract (<motivos>)`) y lanza `PrivilegedDatabaseUserError`; si la consulta falla, cierra y deja subir la falla
+- [X] T003 [P] [US1] Escribir `tests/integration/test_privileged_user.py` (`slow`): con `create_app` y `DATABASE_URL` de (a) la URL de administración (superusuario), (b) un usuario temporal miembro de `maily_app`, (c) uno miembro de `pg_write_all_data`, (d) uno dueño de `genders` y (e) `maily_public_api` con `CREATE` en `public` concedido a `PUBLIC`: `GET /api/v1/subscriptions` → 503 `service_unavailable` con `Cache-Control: no-store`, `GET /health/ready` → 503 con `error: connection_error`, el registro nombra el motivo esperado y no contiene el usuario, la contraseña, el host ni la base; recuperación: (b) pasa de `maily_app` a `maily_public_api_reader` y la siguiente petición de la misma aplicación responde 200. Usuarios con contraseña aleatoria, borrados y permisos restaurados al terminar
 
 ### Implementation for User Story 1
 
-- [ ] T004 [US1] Crear `src/database/privileges.py`: la consulta de data-model.md §1 sobre `current_user` (solo `pg_catalog`), `REASONS` en el orden del contrato, `privilege_violations(row) -> list[str]`, `PrivilegedDatabaseUserError` y el oyente `refuse_privileged_connection(dbapi_connection, connection_record)` (consulta con `run_async`; cierra la conexión ante motivos o falla; registra el `ERROR` solo ante motivos)
-- [ ] T005 [US1] En `src/database/session.py`, registrar el oyente en el evento `connect` de `engine.sync_engine` dentro de `create_engine` y actualizar el docstring del módulo (la comprobación como capa adicional)
-- [ ] T006 [US1] Correr T002 (corrida por defecto) y T003 (`slow`) en verde; comprobar que las pruebas existentes de la feature 001 siguen en verde (SC-002)
+- [X] T004 [US1] Crear `src/database/privileges.py`: la consulta de data-model.md §1 sobre `current_user` (solo `pg_catalog`), `REASONS` en el orden del contrato, `privilege_violations(row) -> list[str]`, `PrivilegedDatabaseUserError` y el oyente `refuse_privileged_connection(dbapi_connection, connection_record)` (consulta con `run_async`; cierra la conexión ante motivos o falla; registra el `ERROR` solo ante motivos)
+- [X] T005 [US1] En `src/database/session.py`, registrar el oyente en el evento `connect` de `engine.sync_engine` dentro de `create_engine` y actualizar el docstring del módulo (la comprobación como capa adicional)
+- [X] T006 [US1] Correr T002 (corrida por defecto) y T003 (`slow`) en verde; comprobar que las pruebas existentes de la feature 001 siguen en verde (SC-002)
 
 **Checkpoint**: la historia 1 funciona sola: con el usuario correcto nada cambia; con uno privilegiado, 503.
 
@@ -79,8 +79,8 @@ mailySoft-DB, revisado.
 
 **Independent Test**: leer la nota de T011 y correr la suite completa contra mailySoft-DB `main` (T016).
 
-- [ ] T011 [US3] En `specs/001-public-subscriptions-catalog/tasks.md`, marcar como resuelta la «Excepción registrada (2026-11-01)»: fecha 2026-11-28 y evidencia (mailySoft-DB `main` con V6, V7 y V19; Azure dev con V6, V7, V19, R__90 y el usuario `maily_public_api`; PR #1 de este repositorio)
-- [ ] T012 [US3] Volver a revisar `specs/002-least-privilege-db-user/data-model.md` §2 contra mailySoft-DB `origin/main` al implementar (si avanzó de `297190a`, agregar las migraciones nuevas que toquen `subscriptions`, `subscription_types`, `subscription_modules` o `modules`)
+- [X] T011 [US3] En `specs/001-public-subscriptions-catalog/tasks.md`, marcar como resuelta la «Excepción registrada (2026-11-01)»: fecha 2026-11-28 y evidencia (mailySoft-DB `main` con V6, V7 y V19; Azure dev con V6, V7, V19, R__90 y el usuario `maily_public_api`; PR #1 de este repositorio)
+- [X] T012 [US3] Volver a revisar `specs/002-least-privilege-db-user/data-model.md` §2 contra mailySoft-DB `origin/main` al implementar (si avanzó de `297190a`, agregar las migraciones nuevas que toquen `subscriptions`, `subscription_types`, `subscription_modules` o `modules`)
 
 **Checkpoint**: documentación de despliegue al día.
 
@@ -88,9 +88,10 @@ mailySoft-DB, revisado.
 
 ## Phase 6: Polish & Cross-Cutting Concerns
 
-- [ ] T013 [P] En `specs/001-public-subscriptions-catalog/contracts/health-v1.md`, nota en `/health/ready`: una conexión cuyo usuario tiene privilegios de más se rechaza al abrirse y se reporta como `connection_error` (enlace a `specs/002-least-privilege-db-user/contracts/connection-privileges.md`)
-- [ ] T014 [P] En `specs/001-public-subscriptions-catalog/contracts/database-permissions.md`, nota de que el servicio comprueba al conectar que el usuario no tiene privilegios de más (enlace al contrato de la feature 002)
-- [ ] T015 [P] En `README.md`, sección «Dependencias con mailySoft-DB»: la comprobación al conectar y su efecto (503, registro)
+- [X] T013 [P] En `specs/001-public-subscriptions-catalog/contracts/health-v1.md`, nota en `/health/ready`: una conexión cuyo usuario tiene privilegios de más se rechaza al abrirse y se reporta como `connection_error` (enlace a `specs/002-least-privilege-db-user/contracts/connection-privileges.md`)
+- [X] T014 [P] En `specs/001-public-subscriptions-catalog/contracts/database-permissions.md`, nota de que el servicio comprueba al conectar que el usuario no tiene privilegios de más (enlace al contrato de la feature 002)
+- [X] T015 [P] En `README.md`, sección «Dependencias con mailySoft-DB»: la comprobación al conectar y su efecto (503, registro)
+- [ ] T017 En `docker-compose.yml`, `init: true` en `db-test`: con la máquina cargada, el healthcheck `pg_isready` cortado por su timeout quedaba huérfano bajo PostgreSQL (PID 1 del contenedor) y, al salir con código 2, el servidor se reiniciaba a mitad de la suite («untracked child process ... exited with exit code 2»). Encontrado al correr T016
 - [ ] T016 Puerta antes de `main` (Principio V, sin CI): `docker compose --profile test up -d db-test` y `uv run pytest -m ""` en verde contra mailySoft-DB `main`; registrar aquí el resultado (SC-002, SC-005)
 
 ---

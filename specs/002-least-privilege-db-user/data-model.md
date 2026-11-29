@@ -35,8 +35,10 @@ Columnas que lee el servicio (feature 001, [data-model.md](../001-public-subscri
 | Migración de mailySoft-DB | Qué cambia en esas cuatro tablas | Efecto en el servicio |
 |---|---|---|
 | V19 `app_roles_least_privilege` y R__90 `grants_app_roles` | Nada en columnas. Crea `maily_public_api_reader` y le concede exactamente las 25 columnas. | Es el modelo de acceso vigente (historia 2, PR #1). |
-| V20 `usuarios_*` (Alembic 0012–0016 de mailySoft-usuarios) | `modules.parent_module_id integer` (nullable), su llave foránea a `modules(id)`, índice `idx_modules_parent_module_id` y `CHECK (parent_module_id <> id)`. | Ninguno: la columna no se lee ni se concede a `maily_public_api_reader`; el catálogo publica los módulos planos, como antes. |
-| V21 `system_api_*` (0008–0011 de maily-system-api) | Ninguna columna. Tablas nuevas `subscription_periods`, `subscription_charges` y `clinic_subscription_charges` con llave foránea a `subscriptions`. | Ninguno en lecturas. En las pruebas, el `TRUNCATE ... CASCADE` de la preparación también vacía esas tablas (están vacías). |
-| V22 (pacientes), V23 (pagos), V24 (catálogos oficiales de pacientes) | Nada en estas tablas. | Ninguno. |
+| V20 `usuarios_scoped_roles_branches_time_zones` (Alembic 0012–0016 de mailySoft-usuarios) | `modules.parent_module_id integer` (nullable), su llave foránea a `modules(id)`, índice `idx_modules_parent_module_id` y `CHECK (parent_module_id <> id)`. | Ninguno: la columna no se lee ni se concede a `maily_public_api_reader`; el catálogo publica los módulos planos, como antes. |
+| V21 `system_api_subscription_periods_charges` (0008–0011 de maily-system-api) | Ninguna columna. Tablas nuevas `subscription_periods`, `subscription_charges` y `clinic_subscription_charges` con llave foránea a `subscriptions`. | Ninguno en lecturas. En las pruebas, el `TRUNCATE ... CASCADE` de la preparación también vacía esas tablas (están vacías). |
+| V22 `pacientes_patient_profile_search`, V23 `pagos_resync_source_payment_method`, V24 `pacientes_official_catalogs` | Nada en estas tablas. | Ninguno. |
 
-Comprobado con la suite completa contra mailySoft-DB `main` en `297190a` (2026-11-28).
+Comprobado con la suite completa contra mailySoft-DB `main` en `297190a` y otra vez en `734bc27`
+(2026-11-28, T012): entre ambos solo cambió `docs/inventario-esquema-solo-azure.md` (V20–V24 ya aplicadas
+a mano en Azure dev); el esquema es el mismo.
